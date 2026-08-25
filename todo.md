@@ -18,3 +18,7 @@
 - [x] Create and validate a reusable skill from the supplied requirements.
 - [x] Rebuild the iPhone 18 Pro landing page according to the new skill.
 - [x] Verify the rebuilt experience and save a fresh delivery checkpoint.
+- [x] Identify and remove all post-film content sections.
+- [x] Add the frame-only transparent-overlay variant to the reusable skill.
+- [x] Retain only transparent telemetry and text annotations over the frame sequence.
+- [x] Verify the simplified film and save the revised checkpoint.
