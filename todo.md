@@ -22,3 +22,7 @@
 - [x] Add the frame-only transparent-overlay variant to the reusable skill.
 - [x] Retain only transparent telemetry and text annotations over the frame sequence.
 - [x] Verify the simplified film and save the revised checkpoint.
+- [x] Inspect sprite dimensions, compression, scaling, and canvas pixel ratio for softness.
+- [x] Add source-preservation and high-fidelity canvas rules to the reusable skill.
+- [x] Regenerate higher-resolution sprite sheets and switch the frame film to them.
+- [x] Verify sharp desktop and mobile rendering, then save the fidelity checkpoint.

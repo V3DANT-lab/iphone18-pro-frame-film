@@ -5,9 +5,9 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-const SPRITE_MANIFEST_URL = "/manus-storage/iphone18-sprite-runtime-manifest_5a9f03d4.json";
+const SPRITE_MANIFEST_URL = "/manus-storage/iphone18-sharp-sprite-runtime-manifest_0a8a6caf.json";
 const POSTER_FRAME_URL = "/manus-storage/ezgif-frame-001_df0fbc9b.jpg";
-const MAX_RENDER_PIXEL_RATIO = 1.5;
+const MAX_RENDER_PIXEL_RATIO = 2;
 
 type SpriteManifest = { frameCount: number; framesPerSheet: number; frameWidth: number; frameHeight: number; columns: number; rows: number; sheets: string[] };
 type FilmScene = { id: string; start: number; end: number; label: string; title: React.ReactNode; body: string; alignment: "left" | "right" };
@@ -100,7 +100,7 @@ export default function Home() {
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "medium";
+      context.imageSmoothingQuality = "high";
       drawSpriteCover(context, sheet, sourceX, sourceY, currentManifest.frameWidth, currentManifest.frameHeight, width, height);
       renderedFrameRef.current = index;
 

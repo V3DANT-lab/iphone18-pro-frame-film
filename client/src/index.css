@@ -25,7 +25,7 @@ a:focus-visible { outline: 2px solid #0a84ff; outline-offset: 5px; }
 
 .film-wrapper { position: relative; height: 400vh; min-height: 2600px; }
 .film-sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #000; }
-.film-poster, .film-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.075); transform-origin: center; }
+.film-poster, .film-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .film-poster { filter: brightness(0.72); }
 .film-canvas { z-index: 2; }
 .film-contrast { position: absolute; z-index: 3; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,0.58) 0%, transparent 44%, transparent 64%, rgba(0,0,0,0.34) 100%), linear-gradient(0deg, rgba(0,0,0,0.54) 0%, transparent 30%, rgba(0,0,0,0.16) 100%); }
