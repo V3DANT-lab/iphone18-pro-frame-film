@@ -26,3 +26,7 @@
 - [x] Add source-preservation and high-fidelity canvas rules to the reusable skill.
 - [x] Regenerate higher-resolution sprite sheets and switch the frame film to them.
 - [x] Verify sharp desktop and mobile rendering, then save the fidelity checkpoint.
+- [x] Prepare public repository metadata, including the live Manus URL and author credit.
+- [x] Add the post-creation GitHub publishing workflow to the reusable skill.
+- [ ] Create the public GitHub repository and push the current project.
+- [ ] Verify the public repository contents and README details.
