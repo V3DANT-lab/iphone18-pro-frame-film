@@ -71,10 +71,12 @@ The mark is a **split platinum capsule**: two close, vertically rounded forms se
 
 ## Asset Findings
 
-The supplied archive contains 75 JPEG images, each at 1024 × 576. The page will intentionally use frames **001–068**, matching the requested 68-frame sequence. The sequence begins with an illuminated side-profile reveal in a dark circular studio and reaches a tight black-metal macro detail by frame 068; text overlays should therefore occupy edges and protected dark space rather than the center of the composition.
+The supplied production sequence contains **638 JPEG images** at 1024 × 576. The rebuilt experience packages every image into compact WebP sprite sheets so direct scroll-to-frame playback stays responsive. Text overlays occupy protected edges and calibration rails rather than the product center.
 
 ## Style Decisions
 
 - The scroll narrative never leaves the visitor with an uncalibrated void: the product film is accompanied by a frame ruler, sequence telemetry, or technical annotation throughout the sticky stage.
 - The split capsule mark is the primary identity signal in navigation and is reinforced by a cobalt beam, with the product name retained as supporting text only.
 - Signal Cobalt appears as active instrumentation only: progress, selected controls, measured data, and significant state changes. It is not used as ambient decoration.
+- The fixed film stage retains sequence and sensor calibration at both viewport edges; later native chapters reuse its rail, marker, and mechanical-aperture language rather than becoming generic editorial sections.
+- The split platinum capsule and cobalt beam lead navigation and signpost the system as an ownable concept identity.

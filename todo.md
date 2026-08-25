@@ -14,3 +14,7 @@
 - [x] Add keyboard-accessible hover/focus specification reveals for A20 Pro and camera scenes.
 - [x] Align frame drawing and scene state updates to the same animation-frame source of truth.
 - [x] Verify responsive interaction and smooth scrub behavior before saving the revision.
+- [x] Extract and inspect every Markdown file in the supplied archive.
+- [x] Create and validate a reusable skill from the supplied requirements.
+- [x] Rebuild the iPhone 18 Pro landing page according to the new skill.
+- [x] Verify the rebuilt experience and save a fresh delivery checkpoint.

@@ -1,255 +1,193 @@
 /**
- * Design philosophy — Obsidian Precision, reduced:
- * The video frames are the only visual surface. All narrative elements are transparent text
- * annotations that sit in protected frame space; no cards, panels, or opaque sections remain.
+ * Design philosophy — Scroll-Driven Landing Page skill:
+ * Use one pinned, frame-accurate canvas film for the product reveal. Keep native scrolling
+ * untouched and use IntersectionObserver-only reveals for ordinary content that follows.
  */
 import { useEffect, useRef, useState } from "react";
 
-const FRAME_MANIFEST_URL = "/manus-storage/iphone18-full-frame-manifest_19849ba0.json";
-const FIRST_FRAME_URL = "/manus-storage/ezgif-frame-001_df0fbc9b.jpg";
-const MAX_CONCURRENT_LOADS = 6;
-const UI_UPDATE_INTERVAL = 120;
-const MAX_RENDER_PIXEL_RATIO = 1.25;
+const SPRITE_MANIFEST_URL = "/manus-storage/iphone18-sprite-runtime-manifest_5a9f03d4.json";
+const POSTER_FRAME_URL = "/manus-storage/ezgif-frame-001_df0fbc9b.jpg";
+const MAX_RENDER_PIXEL_RATIO = 1.5;
 
-type Scene = {
+type SpriteManifest = {
+  frameCount: number;
+  framesPerSheet: number;
+  frameWidth: number;
+  frameHeight: number;
+  columns: number;
+  rows: number;
+  sheets: string[];
+};
+
+type FilmScene = {
   id: string;
   start: number;
   end: number;
-  tag: string;
+  label: string;
   title: React.ReactNode;
   body: string;
   alignment: "left" | "right";
-  specifications?: Array<{ value: string; label: string; detail: string }>;
 };
 
-const SCENES: Scene[] = [
+const FILM_SCENES: FilmScene[] = [
+  { id: "opening", start: 0, end: 96, label: "01 / DIRECT INPUT", title: <>iPhone<br />18 Pro</>, body: "A product sequence, mapped directly to your scroll.", alignment: "left" },
+  { id: "silicon", start: 97, end: 208, label: "02 / A20 PRO", title: <>Compute.<br /><span>Routed.</span></>, body: "2nm architecture. More throughput per measured watt.", alignment: "right" },
+  { id: "signal", start: 209, end: 318, label: "03 / APPLE C2", title: <>Signal.<br /><span>Governed.</span></>, body: "Cellular, satellite, and location control on one native layer.", alignment: "left" },
+  { id: "optics", start: 319, end: 452, label: "04 / VARIABLE APERTURE", title: <>Aperture.<br /><span>Variable.</span></>, body: "f/1.4 to f/4.0. Light and depth, mechanically directed.", alignment: "right" },
+  { id: "interface", start: 453, end: 548, label: "05 / DISPLAY SYSTEM", title: <>Display.<br /><span>Cleared.</span></>, body: "A reduced Dynamic Island profile preserves more of the surface.", alignment: "left" },
+  { id: "power", start: 549, end: 637, label: "06 / POWER ENGINE", title: <>Thermal.<br /><span>Managed.</span></>, body: "High-density power, directed through a measured thermal path.", alignment: "right" },
+];
+
+const DETAIL_CHAPTERS = [
   {
-    id: "intro",
-    start: 0,
-    end: 82,
-    tag: "iPhone 18 Pro / 01",
-    title: <>iPhone<br />18 Pro</>,
-    body: "Built on the smallest architecture. Made for the biggest ideas.",
-    alignment: "left",
+    number: "01",
+    label: "A20 PRO / 2NM",
+    title: "Compute, directed.",
+    body: "A20 Pro is a concept architecture tuned for a direct performance path with lower power demand under high-intensity work.",
+    metrics: [["2nm", "process architecture"], ["+18%", "performance throughput"], ["−30%", "power demand"]],
   },
   {
-    id: "silicon",
-    start: 83,
-    end: 195,
-    tag: "A20 Pro / 2nm",
-    title: <>More speed.<br /><span>Less demand.</span></>,
-    body: "+18% performance throughput. 30% less power for the work that keeps going.",
-    alignment: "right",
-    specifications: [
-      { value: "2nm", label: "Process", detail: "A smaller compute architecture designed for more work in less space." },
-      { value: "+18%", label: "Throughput", detail: "Performance headroom for demanding on-device work." },
-      { value: "−30%", label: "Power", detail: "Lower energy demand per high-intensity task." },
-    ],
+    number: "02",
+    label: "APPLE C2 / SIGNAL",
+    title: "Signal, governed.",
+    body: "The C2 modem concept unifies cellular response, satellite reach, and location decisions under one controllable system.",
+    metrics: [["5G", "native cellular layer"], ["SAT", "satellite fallback"], ["ON", "precise location control"]],
   },
   {
-    id: "signal",
-    start: 196,
-    end: 315,
-    tag: "Apple C2 / native signal",
-    title: <>Stay with<br /><span>the signal.</span></>,
-    body: "Enhanced 5G and satellite connectivity, with Limit Precise Location ready when you need it.",
-    alignment: "left",
-  },
-  {
-    id: "optics",
-    start: 316,
-    end: 440,
-    tag: "Variable Aperture / f1.4—f4.0",
-    title: <>Open the aperture.<br /><span>Control the moment.</span></>,
-    body: "Manual light control and depth-of-field manipulation from the main camera plateau.",
-    alignment: "right",
-    specifications: [
-      { value: "f/1.4", label: "Open", detail: "Bring in more light when the scene gets darker." },
-      { value: "f/4.0", label: "Controlled", detail: "Refine depth and hold more of the frame in focus." },
-      { value: "1×", label: "Main camera", detail: "Manual optical control from the primary camera plateau." },
-    ],
-  },
-  {
-    id: "interface",
-    start: 441,
-    end: 545,
-    tag: "Dynamic Island / 35% smaller",
-    title: <>More display.<br /><span>Less interruption.</span></>,
-    body: "A slimmer cutout layout keeps the interface closer to the edge of the moment.",
-    alignment: "left",
-  },
-  {
-    id: "power",
-    start: 546,
-    end: 637,
-    tag: "Power engine / 5,000+ mAh",
-    title: <>The day,<br /><span>extended.</span></>,
-    body: "High-density power and refined thermal management for all-day, multi-day efficiency.",
-    alignment: "right",
+    number: "03",
+    label: "VARIABLE APERTURE / OPTICS",
+    title: "Light, mechanically directed.",
+    body: "Move from a wide f/1.4 entrance to controlled f/4.0 depth. The main camera plateau follows your chosen optical state.",
+    metrics: [["f/1.4", "open aperture"], ["f/4.0", "controlled depth"], ["1×", "main camera plateau"]],
   },
 ];
 
-function drawCover(context: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
-  const sourceRatio = image.naturalWidth / image.naturalHeight;
-  const targetRatio = width / height;
-  const drawWidth = sourceRatio > targetRatio ? height * sourceRatio : width;
-  const drawHeight = sourceRatio > targetRatio ? height : width / sourceRatio;
-  const x = (width - drawWidth) / 2;
-  const y = (height - drawHeight) / 2;
-  context.drawImage(image, x, y, drawWidth, drawHeight);
+function getScene(frame: number) {
+  return FILM_SCENES.find((scene) => frame >= scene.start && frame <= scene.end) ?? FILM_SCENES[0];
 }
 
-function getScene(frame: number) {
-  return SCENES.find((scene) => frame >= scene.start && frame <= scene.end) ?? SCENES[0];
+function drawSpriteCover(
+  context: CanvasRenderingContext2D,
+  sheet: HTMLImageElement,
+  sourceX: number,
+  sourceY: number,
+  sourceWidth: number,
+  sourceHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+) {
+  const sourceRatio = sourceWidth / sourceHeight;
+  const canvasRatio = canvasWidth / canvasHeight;
+  const drawWidth = sourceRatio > canvasRatio ? canvasHeight * sourceRatio : canvasWidth;
+  const drawHeight = sourceRatio > canvasRatio ? canvasHeight : canvasWidth / sourceRatio;
+  context.drawImage(sheet, sourceX, sourceY, sourceWidth, sourceHeight, (canvasWidth - drawWidth) / 2, (canvasHeight - drawHeight) / 2, drawWidth, drawHeight);
 }
 
 export default function Home() {
-  const stageRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const sourcesRef = useRef<string[]>([]);
-  const frameCacheRef = useRef(new Map<number, HTMLImageElement>());
-  const pendingRef = useRef(new Set<number>());
-  const queueRef = useRef<number[]>([]);
-  const activeLoadsRef = useRef(0);
-  const targetFrameRef = useRef(0);
-  const drawnFrameRef = useRef(-1);
-  const lastScrollFrameRef = useRef(0);
-  const lastUiFrameRef = useRef(0);
-  const lastUiUpdateRef = useRef(0);
-  const lastScrollTimeRef = useRef(0);
-  const lastBufferUpdateRef = useRef(0);
-  const activeSceneRef = useRef<Scene>(SCENES[0]);
+  const sheetsRef = useRef<HTMLImageElement[]>([]);
+  const manifestRef = useRef<SpriteManifest | null>(null);
+  const frameRafRef = useRef<number | null>(null);
+  const renderedFrameRef = useRef(0);
+  const sceneRef = useRef(FILM_SCENES[0]);
   const canvasSizeRef = useRef({ width: 0, height: 0, pixelRatio: 1 });
-  const scrollRafRef = useRef<number | null>(null);
-  const [frameSources, setFrameSources] = useState<string[]>([]);
-  const [frameIndex, setFrameIndex] = useState(0);
-  const [bufferedCount, setBufferedCount] = useState(0);
-  const [activeScene, setActiveScene] = useState<Scene>(SCENES[0]);
-  const [isSpecOpen, setIsSpecOpen] = useState(false);
-
-  const scene = activeScene;
-  const progress = frameSources.length > 1 ? frameIndex / (frameSources.length - 1) : 0;
+  const counterRef = useRef<HTMLSpanElement>(null);
+  const progressRef = useRef<HTMLSpanElement>(null);
+  const rulerRef = useRef<HTMLSpanElement>(null);
+  const [manifest, setManifest] = useState<SpriteManifest | null>(null);
+  const [loadingProgress, setLoadingProgress] = useState(0);
+  const [isFilmReady, setIsFilmReady] = useState(false);
+  const [activeScene, setActiveScene] = useState<FilmScene>(FILM_SCENES[0]);
 
   useEffect(() => {
     let cancelled = false;
-    fetch(FRAME_MANIFEST_URL)
-      .then((response) => {
-        if (!response.ok) throw new Error("Frame manifest could not be loaded");
-        return response.json() as Promise<string[]>;
-      })
-      .then((sources) => {
-        if (!cancelled && Array.isArray(sources) && sources.length) {
-          sourcesRef.current = sources;
-          setFrameSources(sources);
-        }
-      })
-      .catch(() => {
+    const preloadFilm = async () => {
+      try {
+        const response = await fetch(SPRITE_MANIFEST_URL);
+        if (!response.ok) throw new Error("The optimized frame manifest could not be loaded.");
+        const filmManifest = await response.json() as SpriteManifest;
+        let resolvedCount = 0;
+        const sheets = await Promise.all(filmManifest.sheets.map((source) => new Promise<HTMLImageElement>((resolve, reject) => {
+          const image = new Image();
+          image.decoding = "async";
+          image.onload = async () => {
+            try { await image.decode(); } catch { /* Browsers may already decode on load. */ }
+            resolvedCount += 1;
+            if (!cancelled) setLoadingProgress(Math.round((resolvedCount / filmManifest.sheets.length) * 100));
+            resolve(image);
+          };
+          image.onerror = () => reject(new Error(`A sprite sheet failed to load: ${source}`));
+          image.src = source;
+        })));
         if (!cancelled) {
-          sourcesRef.current = [FIRST_FRAME_URL];
-          setFrameSources([FIRST_FRAME_URL]);
+          sheetsRef.current = sheets;
+          manifestRef.current = filmManifest;
+          setManifest(filmManifest);
+          setIsFilmReady(true);
         }
-      });
-
+      } catch {
+        if (!cancelled) setLoadingProgress(100);
+      }
+    };
+    preloadFilm();
     return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
-    setIsSpecOpen(false);
-  }, [activeScene.id]);
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const elements = Array.from(document.querySelectorAll<HTMLElement>(".native-reveal"));
+    if (mediaQuery.matches) {
+      elements.forEach((element) => element.classList.add("is-visible"));
+      return;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.15, rootMargin: "0px 0px -10% 0px" });
+    elements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [isFilmReady]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !frameSources.length) return;
+    const wrapper = wrapperRef.current;
+    if (!canvas || !wrapper || !manifest || !isFilmReady) return;
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) return;
 
-    const requestRender = () => {
-      const target = targetFrameRef.current;
-      const candidate = frameCacheRef.current.has(target)
-        ? target
-        : Array.from(frameCacheRef.current.keys()).sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
-      if (candidate === undefined) return;
-
-      const image = frameCacheRef.current.get(candidate);
-      if (!image) return;
-      if (candidate === drawnFrameRef.current) return;
+    const renderFrame = (frame: number) => {
+      const currentManifest = manifestRef.current;
+      if (!currentManifest) return;
+      const index = Math.max(0, Math.min(currentManifest.frameCount - 1, frame));
+      const sheetIndex = Math.floor(index / currentManifest.framesPerSheet);
+      const localIndex = index % currentManifest.framesPerSheet;
+      const sheet = sheetsRef.current[sheetIndex];
+      if (!sheet) return;
       const { width, height, pixelRatio } = canvasSizeRef.current;
+      const sourceX = (localIndex % currentManifest.columns) * currentManifest.frameWidth;
+      const sourceY = Math.floor(localIndex / currentManifest.columns) * currentManifest.frameHeight;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.fillStyle = "#000";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "medium";
-      drawCover(context, image, width, height);
-      drawnFrameRef.current = candidate;
-      const renderedScene = getScene(candidate);
-      if (renderedScene.id !== activeSceneRef.current.id) {
-        activeSceneRef.current = renderedScene;
-        setActiveScene(renderedScene);
+      drawSpriteCover(context, sheet, sourceX, sourceY, currentManifest.frameWidth, currentManifest.frameHeight, width, height);
+      renderedFrameRef.current = index;
+
+      const progress = currentManifest.frameCount > 1 ? index / (currentManifest.frameCount - 1) : 0;
+      if (counterRef.current) counterRef.current.textContent = String(index + 1).padStart(3, "0");
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${progress})`;
+      if (rulerRef.current) rulerRef.current.style.transform = `scaleY(${Math.max(progress, 0.015)})`;
+      const scene = getScene(index);
+      if (scene.id !== sceneRef.current.id) {
+        sceneRef.current = scene;
+        setActiveScene(scene);
       }
-      const now = performance.now();
-      if (candidate !== lastUiFrameRef.current && (Math.abs(candidate - lastUiFrameRef.current) >= 4 || now - lastUiUpdateRef.current >= UI_UPDATE_INTERVAL)) {
-        lastUiFrameRef.current = candidate;
-        lastUiUpdateRef.current = now;
-        setFrameIndex(candidate);
-      }
-    };
-
-    const evictDistantFrames = (center: number) => {
-      const keepFrom = Math.max(0, center - 20);
-      const keepTo = Math.min(frameSources.length - 1, center + 76);
-      frameCacheRef.current.forEach((_image, index) => {
-        if (index < keepFrom || index > keepTo) frameCacheRef.current.delete(index);
-      });
-    };
-
-    const loadNext = () => {
-      while (activeLoadsRef.current < MAX_CONCURRENT_LOADS && queueRef.current.length) {
-        const index = queueRef.current.shift();
-        if (index === undefined || pendingRef.current.has(index) || frameCacheRef.current.has(index)) continue;
-
-        activeLoadsRef.current += 1;
-        pendingRef.current.add(index);
-        const image = new Image();
-        image.decoding = "async";
-        image.onload = () => {
-          frameCacheRef.current.set(index, image);
-          pendingRef.current.delete(index);
-          activeLoadsRef.current -= 1;
-          if (frameCacheRef.current.size - lastBufferUpdateRef.current >= 8 || index === targetFrameRef.current) {
-            lastBufferUpdateRef.current = frameCacheRef.current.size;
-            setBufferedCount(frameCacheRef.current.size);
-          }
-          if (index === targetFrameRef.current || drawnFrameRef.current < 0) requestRender();
-          loadNext();
-        };
-        image.onerror = () => {
-          pendingRef.current.delete(index);
-          activeLoadsRef.current -= 1;
-          loadNext();
-        };
-        image.src = frameSources[index];
-      }
-    };
-
-    const warmWindow = (center: number, rapidInput: boolean) => {
-      const movingForward = center >= lastScrollFrameRef.current;
-      const ahead = rapidInput ? 48 : 88;
-      const behind = rapidInput ? 8 : 20;
-      const nextQueue: number[] = [];
-      const queued = new Set<number>();
-      const enqueue = (index: number) => {
-        if (index < 0 || index >= frameSources.length || queued.has(index) || pendingRef.current.has(index) || frameCacheRef.current.has(index)) return;
-        queued.add(index);
-        nextQueue.push(index);
-      };
-
-      enqueue(center);
-      for (let offset = 1; offset <= ahead; offset += 1) enqueue(center + (movingForward ? offset : -offset));
-      for (let offset = 1; offset <= behind; offset += 1) enqueue(center + (movingForward ? -offset : offset));
-      queueRef.current = nextQueue;
-      evictDistantFrames(center);
-      loadNext();
     };
 
     const resize = () => {
@@ -258,116 +196,90 @@ export default function Home() {
       canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
       canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
       canvasSizeRef.current = { width: bounds.width, height: bounds.height, pixelRatio };
-      drawnFrameRef.current = -1;
-      requestRender();
+      renderFrame(renderedFrameRef.current);
     };
 
-    const updateFromScroll = () => {
-      const stage = stageRef.current;
-      if (!stage) return;
-      const availableScroll = Math.max(1, stage.offsetHeight - window.innerHeight);
-      const rawProgress = (window.scrollY - stage.offsetTop) / availableScroll;
-      const clampedProgress = Math.min(1, Math.max(0, rawProgress));
-      const nextFrame = Math.round(clampedProgress * (frameSources.length - 1));
-      const now = performance.now();
-      const rapidInput = Math.abs(nextFrame - lastScrollFrameRef.current) > 8 && now - lastScrollTimeRef.current < 120;
-      targetFrameRef.current = nextFrame;
-      warmWindow(nextFrame, rapidInput);
-      if (drawnFrameRef.current !== nextFrame) requestRender();
-      lastScrollFrameRef.current = nextFrame;
-      lastScrollTimeRef.current = now;
+    const updateFilm = () => {
+      frameRafRef.current = null;
+      const rectangle = wrapper.getBoundingClientRect();
+      const available = Math.max(1, wrapper.offsetHeight - window.innerHeight);
+      const fraction = Math.min(1, Math.max(0, -rectangle.top / available));
+      const nextFrame = Math.min(manifest.frameCount - 1, Math.floor(fraction * manifest.frameCount));
+      if (nextFrame !== renderedFrameRef.current) renderFrame(nextFrame);
     };
 
     const onScroll = () => {
-      if (scrollRafRef.current !== null) return;
-      scrollRafRef.current = requestAnimationFrame(() => {
-        scrollRafRef.current = null;
-        updateFromScroll();
-      });
+      if (frameRafRef.current !== null) return;
+      frameRafRef.current = window.requestAnimationFrame(updateFilm);
     };
 
     resize();
-    warmWindow(0, false);
-    updateFromScroll();
+    renderFrame(0);
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
-
     return () => {
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", onScroll);
-      if (scrollRafRef.current !== null) cancelAnimationFrame(scrollRafRef.current);
+      if (frameRafRef.current !== null) cancelAnimationFrame(frameRafRef.current);
     };
-  }, [frameSources]);
+  }, [isFilmReady, manifest]);
+
+  const totalFrames = manifest?.frameCount ?? 638;
 
   return (
-    <main className="frame-experience">
-      <header className="frame-header">
-        <a href="#top" className="frame-wordmark"><i className="brand-capsule" aria-hidden="true"><b /></i><span>iPhone 18 Pro</span></a>
-        <p>Concept launch experience</p>
-      </header>
+    <main className="scroll-landing">
+      <header className="site-header"><a href="#top" aria-label="Return to the product film"><i className="capsule-mark" aria-hidden="true"><b /></i><span>iPhone 18 Pro</span></a><span>Concept system / 2026</span></header>
 
-      <section id="top" ref={stageRef} className="frame-scroll-stage">
-        <div className="frame-viewport">
-          <img src={FIRST_FRAME_URL} className="frame-fallback" alt="iPhone 18 Pro product film" />
-          <canvas ref={canvasRef} className="frame-canvas" aria-hidden="true" />
-          <div className="frame-contrast" aria-hidden="true" />
+      <section id="top" ref={wrapperRef} className="film-wrapper">
+        <div className="film-sticky">
+          <img className="film-poster" src={POSTER_FRAME_URL} alt="iPhone 18 Pro concept product film" />
+          <canvas ref={canvasRef} className="film-canvas" aria-hidden="true" />
+          <div className="film-contrast" aria-hidden="true" />
 
-          <div className="frame-counter" aria-live="polite">
-            <span>FRAME</span>
-            <b>{String(frameIndex + 1).padStart(3, "0")}</b>
-            <i />
-            <span>{String(frameSources.length || 638).padStart(3, "0")}</span>
+          {!isFilmReady && <div className="film-loader"><span>DECODING PRODUCT FILM</span><strong>{loadingProgress}%</strong><i><b style={{ transform: `scaleX(${loadingProgress / 100})` }} /></i></div>}
+
+          <div className="film-telemetry"><span>FRAME</span><strong ref={counterRef}>001</strong><i /><span>{String(totalFrames).padStart(3, "0")}</span></div>
+          <div className="film-ruler" aria-hidden="true"><span>001</span><i><b ref={rulerRef} /></i><span>{String(totalFrames).padStart(3, "0")}</span></div>
+          <div className="film-calibration" aria-hidden="true"><span>SEQUENCE / {String(totalFrames).padStart(3, "0")}</span><i /><span>SCROLL SENSOR / ON</span></div>
+
+          <div className={`film-copy film-copy-${activeScene.alignment}`} key={activeScene.id}>
+            <p><i /> {activeScene.label}</p>
+            <h1>{activeScene.title}</h1>
+            <span>{activeScene.body}</span>
           </div>
 
-          <div className="frame-ruler" aria-hidden="true">
-            <span>001</span>
-            <i><b style={{ transform: `scaleY(${Math.max(progress, 0.015)})` }} /></i>
-            <span>{String(frameSources.length || 638).padStart(3, "0")}</span>
-          </div>
-
-          <div
-            className={`scene-copy scene-${scene.alignment} ${scene.specifications ? "has-specifications" : ""}`}
-            key={scene.id}
-            onPointerEnter={() => scene.specifications && setIsSpecOpen(true)}
-            onPointerLeave={() => scene.specifications && setIsSpecOpen(false)}
-            onFocus={() => scene.specifications && setIsSpecOpen(true)}
-            onBlur={() => scene.specifications && setIsSpecOpen(false)}
-          >
-            <p className="scene-tag"><i /> {scene.tag}</p>
-            <h1>{scene.title}</h1>
-            <p className="scene-body">{scene.body}</p>
-            {scene.specifications && (
-              <div className={`specification-reveal ${isSpecOpen ? "is-open" : ""}`}>
-                <button
-                  type="button"
-                  className="specification-trigger"
-                  onClick={() => setIsSpecOpen(true)}
-                  aria-expanded={isSpecOpen}
-                  aria-controls={`${scene.id}-specifications`}
-                >
-                  <span>Reveal specifications</span><i aria-hidden="true" />
-                </button>
-                <div id={`${scene.id}-specifications`} className="specification-grid">
-                  {scene.specifications.map((specification) => (
-                    <div className="specification-item" key={specification.label}>
-                      <strong>{specification.value}</strong>
-                      <span>{specification.label}</span>
-                      <p>{specification.detail}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="frame-footer">
-            <p><i className="footer-signal" /> {frameIndex === 0 ? "Scroll to play the full sequence" : scene.tag}</p>
-            <p className="frame-cache">{bufferedCount ? "Target priority active" : "Preparing sequence"}</p>
-          </div>
-
-          <div className="frame-progress" aria-hidden="true"><i style={{ transform: `scaleX(${progress})` }} /></div>
+          <div className="film-bottom"><span>Native scroll / exact frame sync</span><span>Product film 01</span></div>
+          <div className="film-progress"><i ref={progressRef} /></div>
         </div>
       </section>
+
+      <section className="manifesto-section">
+        <div className="manifesto-grid native-reveal">
+          <p className="section-index">SYSTEM / 18</p>
+          <h2>One film.<br />Every system in focus.</h2>
+          <p className="section-body">The reveal was only the first chapter. The platform underneath makes performance, connection, optics, and power feel like one considered instrument.</p>
+        </div>
+      </section>
+
+      <section className="detail-section" aria-label="Product systems">
+        {DETAIL_CHAPTERS.map((chapter, index) => (
+          <article className="detail-chapter native-reveal" key={chapter.number}>
+            <div className="detail-meta"><span>{chapter.number}</span><i /><span>{chapter.label}</span></div>
+            <div className="detail-content"><h3>{chapter.title}</h3><p>{chapter.body}</p></div>
+            {chapter.number === "03" && <div className="aperture-interface" aria-label="Variable aperture reference"><div className="aperture-dial"><i /><b /></div><div><span>OPTICAL CONTROL</span><strong>f/1.4 — f/4.0</strong></div></div>}
+            <div className="detail-metrics">
+              {chapter.metrics.map(([value, label]) => <div key={label}><strong>{value}</strong><span>{label}</span></div>)}
+            </div>
+            <span className="detail-sequence">0{index + 1} / 03</span>
+          </article>
+        ))}
+      </section>
+
+      <section className="closing-section">
+        <div className="closing-content native-reveal"><p className="section-index">SYSTEM / RESOLVED</p><h2>Every input.<br /><span>Accounted for.</span></h2><p>iPhone 18 Pro is a concept launch platform built around precise inputs, native motion, and a product that remains at the center of the experience.</p><a href="#top">Return to the film <i>↗</i></a></div>
+      </section>
+
+      <footer><span>Concept product experience</span><span>Frame sequence: {String(totalFrames).padStart(3, "0")} images / optimized sprite film</span></footer>
     </main>
   );
 }
