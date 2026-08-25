@@ -1,0 +1,5 @@
+- [x] Inspect the newly supplied frame archive and identify the complete ordered sequence.
+- [x] Upload every extracted frame to project storage and create the ordered source manifest.
+- [x] Replace opaque panels with transparent text-only overlays over the frame canvas.
+- [x] Tune scroll distance, requestAnimationFrame rendering, and preload scheduling for fast smooth scrubbing.
+- [x] Verify desktop and mobile behavior, then save a revised project checkpoint.
