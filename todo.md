@@ -7,3 +7,6 @@
 - [x] Prioritize target, forward, and jump-adjacent frame loading for rapid scroll changes.
 - [x] Add a lag-resistant nearest-ready frame strategy and reduce unnecessary canvas redraws.
 - [x] Verify fast scrub behavior, build the revision, and save a performance checkpoint.
+- [x] Inspect loader queue behavior during rapid reversals and large scroll jumps.
+- [x] Improve target-frame readiness and avoid unnecessary network work while the user is actively scrolling.
+- [x] Verify smooth rapid scrubbing, build the update, and save the final performance checkpoint.

@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from "react";
 
 const FRAME_MANIFEST_URL = "/manus-storage/iphone18-full-frame-manifest_19849ba0.json";
 const FIRST_FRAME_URL = "/manus-storage/ezgif-frame-001_df0fbc9b.jpg";
-const MAX_CONCURRENT_LOADS = 12;
-const UI_UPDATE_INTERVAL = 70;
+const MAX_CONCURRENT_LOADS = 6;
+const UI_UPDATE_INTERVAL = 120;
+const MAX_RENDER_PIXEL_RATIO = 1.25;
 
 type Scene = {
   id: string;
@@ -104,6 +105,7 @@ export default function Home() {
   const lastScrollFrameRef = useRef(0);
   const lastUiFrameRef = useRef(0);
   const lastUiUpdateRef = useRef(0);
+  const lastScrollTimeRef = useRef(0);
   const lastBufferUpdateRef = useRef(0);
   const canvasSizeRef = useRef({ width: 0, height: 0, pixelRatio: 1 });
   const scrollRafRef = useRef<number | null>(null);
@@ -163,14 +165,14 @@ export default function Home() {
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
+      context.imageSmoothingQuality = "medium";
       drawCover(context, image, width, height);
       drawnFrameRef.current = candidate;
     };
 
     const evictDistantFrames = (center: number) => {
-      const keepFrom = Math.max(0, center - 82);
-      const keepTo = Math.min(frameSources.length - 1, center + 138);
+      const keepFrom = Math.max(0, center - 20);
+      const keepTo = Math.min(frameSources.length - 1, center + 76);
       frameCacheRef.current.forEach((_image, index) => {
         if (index < keepFrom || index > keepTo) frameCacheRef.current.delete(index);
       });
@@ -205,10 +207,10 @@ export default function Home() {
       }
     };
 
-    const warmWindow = (center: number) => {
+    const warmWindow = (center: number, rapidInput: boolean) => {
       const movingForward = center >= lastScrollFrameRef.current;
-      const ahead = 150;
-      const behind = 42;
+      const ahead = rapidInput ? 48 : 88;
+      const behind = rapidInput ? 8 : 20;
       const nextQueue: number[] = [];
       const queued = new Set<number>();
       const enqueue = (index: number) => {
@@ -220,7 +222,6 @@ export default function Home() {
       enqueue(center);
       for (let offset = 1; offset <= ahead; offset += 1) enqueue(center + (movingForward ? offset : -offset));
       for (let offset = 1; offset <= behind; offset += 1) enqueue(center + (movingForward ? -offset : offset));
-      for (let index = 0; index < frameSources.length; index += 24) enqueue(index);
       queueRef.current = nextQueue;
       evictDistantFrames(center);
       loadNext();
@@ -228,7 +229,7 @@ export default function Home() {
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_RENDER_PIXEL_RATIO);
       canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
       canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
       canvasSizeRef.current = { width: bounds.width, height: bounds.height, pixelRatio };
@@ -243,11 +244,13 @@ export default function Home() {
       const rawProgress = (window.scrollY - stage.offsetTop) / availableScroll;
       const clampedProgress = Math.min(1, Math.max(0, rawProgress));
       const nextFrame = Math.round(clampedProgress * (frameSources.length - 1));
+      const now = performance.now();
+      const rapidInput = Math.abs(nextFrame - lastScrollFrameRef.current) > 8 && now - lastScrollTimeRef.current < 120;
       targetFrameRef.current = nextFrame;
-      warmWindow(nextFrame);
+      warmWindow(nextFrame, rapidInput);
       if (drawnFrameRef.current !== nextFrame) requestRender();
       lastScrollFrameRef.current = nextFrame;
-      const now = performance.now();
+      lastScrollTimeRef.current = now;
       const sceneChanged = getScene(nextFrame).id !== getScene(lastUiFrameRef.current).id;
       if (sceneChanged || now - lastUiUpdateRef.current >= UI_UPDATE_INTERVAL) {
         lastUiUpdateRef.current = now;
@@ -265,7 +268,7 @@ export default function Home() {
     };
 
     resize();
-    warmWindow(0);
+    warmWindow(0, false);
     updateFromScroll();
     window.addEventListener("resize", resize, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
