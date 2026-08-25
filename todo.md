@@ -10,3 +10,7 @@
 - [x] Inspect loader queue behavior during rapid reversals and large scroll jumps.
 - [x] Improve target-frame readiness and avoid unnecessary network work while the user is actively scrolling.
 - [x] Verify smooth rapid scrubbing, build the update, and save the final performance checkpoint.
+- [x] Inspect the current scene overlays and frame-to-scroll synchronization path.
+- [x] Add keyboard-accessible hover/focus specification reveals for A20 Pro and camera scenes.
+- [x] Align frame drawing and scene state updates to the same animation-frame source of truth.
+- [x] Verify responsive interaction and smooth scrub behavior before saving the revision.

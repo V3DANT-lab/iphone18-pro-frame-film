@@ -19,6 +19,7 @@ type Scene = {
   title: React.ReactNode;
   body: string;
   alignment: "left" | "right";
+  specifications?: Array<{ value: string; label: string; detail: string }>;
 };
 
 const SCENES: Scene[] = [
@@ -39,6 +40,11 @@ const SCENES: Scene[] = [
     title: <>More speed.<br /><span>Less demand.</span></>,
     body: "+18% performance throughput. 30% less power for the work that keeps going.",
     alignment: "right",
+    specifications: [
+      { value: "2nm", label: "Process", detail: "A smaller compute architecture designed for more work in less space." },
+      { value: "+18%", label: "Throughput", detail: "Performance headroom for demanding on-device work." },
+      { value: "−30%", label: "Power", detail: "Lower energy demand per high-intensity task." },
+    ],
   },
   {
     id: "signal",
@@ -57,6 +63,11 @@ const SCENES: Scene[] = [
     title: <>Open the aperture.<br /><span>Control the moment.</span></>,
     body: "Manual light control and depth-of-field manipulation from the main camera plateau.",
     alignment: "right",
+    specifications: [
+      { value: "f/1.4", label: "Open", detail: "Bring in more light when the scene gets darker." },
+      { value: "f/4.0", label: "Controlled", detail: "Refine depth and hold more of the frame in focus." },
+      { value: "1×", label: "Main camera", detail: "Manual optical control from the primary camera plateau." },
+    ],
   },
   {
     id: "interface",
@@ -107,13 +118,16 @@ export default function Home() {
   const lastUiUpdateRef = useRef(0);
   const lastScrollTimeRef = useRef(0);
   const lastBufferUpdateRef = useRef(0);
+  const activeSceneRef = useRef<Scene>(SCENES[0]);
   const canvasSizeRef = useRef({ width: 0, height: 0, pixelRatio: 1 });
   const scrollRafRef = useRef<number | null>(null);
   const [frameSources, setFrameSources] = useState<string[]>([]);
   const [frameIndex, setFrameIndex] = useState(0);
   const [bufferedCount, setBufferedCount] = useState(0);
+  const [activeScene, setActiveScene] = useState<Scene>(SCENES[0]);
+  const [isSpecOpen, setIsSpecOpen] = useState(false);
 
-  const scene = getScene(frameIndex);
+  const scene = activeScene;
   const progress = frameSources.length > 1 ? frameIndex / (frameSources.length - 1) : 0;
 
   useEffect(() => {
@@ -140,20 +154,20 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    setIsSpecOpen(false);
+  }, [activeScene.id]);
+
+  useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !frameSources.length) return;
     const context = canvas.getContext("2d", { alpha: false });
     if (!context) return;
 
     const requestRender = () => {
-      const candidates = [targetFrameRef.current];
-      for (let offset = 1; offset < 96; offset += 1) {
-        candidates.push(targetFrameRef.current - offset, targetFrameRef.current + offset);
-      }
-      const candidate = candidates.find((index) => {
-        const image = frameCacheRef.current.get(index);
-        return Boolean(image?.complete && image.naturalWidth);
-      });
+      const target = targetFrameRef.current;
+      const candidate = frameCacheRef.current.has(target)
+        ? target
+        : Array.from(frameCacheRef.current.keys()).sort((a, b) => Math.abs(a - target) - Math.abs(b - target))[0];
       if (candidate === undefined) return;
 
       const image = frameCacheRef.current.get(candidate);
@@ -168,6 +182,17 @@ export default function Home() {
       context.imageSmoothingQuality = "medium";
       drawCover(context, image, width, height);
       drawnFrameRef.current = candidate;
+      const renderedScene = getScene(candidate);
+      if (renderedScene.id !== activeSceneRef.current.id) {
+        activeSceneRef.current = renderedScene;
+        setActiveScene(renderedScene);
+      }
+      const now = performance.now();
+      if (candidate !== lastUiFrameRef.current && (Math.abs(candidate - lastUiFrameRef.current) >= 4 || now - lastUiUpdateRef.current >= UI_UPDATE_INTERVAL)) {
+        lastUiFrameRef.current = candidate;
+        lastUiUpdateRef.current = now;
+        setFrameIndex(candidate);
+      }
     };
 
     const evictDistantFrames = (center: number) => {
@@ -251,12 +276,6 @@ export default function Home() {
       if (drawnFrameRef.current !== nextFrame) requestRender();
       lastScrollFrameRef.current = nextFrame;
       lastScrollTimeRef.current = now;
-      const sceneChanged = getScene(nextFrame).id !== getScene(lastUiFrameRef.current).id;
-      if (sceneChanged || now - lastUiUpdateRef.current >= UI_UPDATE_INTERVAL) {
-        lastUiUpdateRef.current = now;
-        lastUiFrameRef.current = nextFrame;
-        setFrameIndex(nextFrame);
-      }
     };
 
     const onScroll = () => {
@@ -306,15 +325,44 @@ export default function Home() {
             <span>{String(frameSources.length || 638).padStart(3, "0")}</span>
           </div>
 
-          <div className={`scene-copy scene-${scene.alignment}`} key={scene.id}>
+          <div
+            className={`scene-copy scene-${scene.alignment} ${scene.specifications ? "has-specifications" : ""}`}
+            key={scene.id}
+            onPointerEnter={() => scene.specifications && setIsSpecOpen(true)}
+            onPointerLeave={() => scene.specifications && setIsSpecOpen(false)}
+            onFocus={() => scene.specifications && setIsSpecOpen(true)}
+            onBlur={() => scene.specifications && setIsSpecOpen(false)}
+          >
             <p className="scene-tag"><i /> {scene.tag}</p>
             <h1>{scene.title}</h1>
             <p className="scene-body">{scene.body}</p>
+            {scene.specifications && (
+              <div className={`specification-reveal ${isSpecOpen ? "is-open" : ""}`}>
+                <button
+                  type="button"
+                  className="specification-trigger"
+                  onClick={() => setIsSpecOpen(true)}
+                  aria-expanded={isSpecOpen}
+                  aria-controls={`${scene.id}-specifications`}
+                >
+                  <span>Reveal specifications</span><i aria-hidden="true" />
+                </button>
+                <div id={`${scene.id}-specifications`} className="specification-grid">
+                  {scene.specifications.map((specification) => (
+                    <div className="specification-item" key={specification.label}>
+                      <strong>{specification.value}</strong>
+                      <span>{specification.label}</span>
+                      <p>{specification.detail}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="frame-footer">
             <p><i className="footer-signal" /> {frameIndex === 0 ? "Scroll to play the full sequence" : scene.tag}</p>
-            <p className="frame-cache">{bufferedCount ? `${bufferedCount} frames in active cache` : "Preparing frames"}</p>
+            <p className="frame-cache">{bufferedCount ? "Target priority active" : "Preparing sequence"}</p>
           </div>
 
           <div className="frame-progress" aria-hidden="true"><i style={{ transform: `scaleX(${progress})` }} /></div>
