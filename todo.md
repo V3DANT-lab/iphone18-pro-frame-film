@@ -3,3 +3,7 @@
 - [x] Replace opaque panels with transparent text-only overlays over the frame canvas.
 - [x] Tune scroll distance, requestAnimationFrame rendering, and preload scheduling for fast smooth scrubbing.
 - [x] Verify desktop and mobile behavior, then save a revised project checkpoint.
+- [x] Profile the current full-frame loading and canvas rendering flow.
+- [x] Prioritize target, forward, and jump-adjacent frame loading for rapid scroll changes.
+- [x] Add a lag-resistant nearest-ready frame strategy and reduce unnecessary canvas redraws.
+- [x] Verify fast scrub behavior, build the revision, and save a performance checkpoint.

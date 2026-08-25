@@ -7,7 +7,8 @@ import { useEffect, useRef, useState } from "react";
 
 const FRAME_MANIFEST_URL = "/manus-storage/iphone18-full-frame-manifest_19849ba0.json";
 const FIRST_FRAME_URL = "/manus-storage/ezgif-frame-001_df0fbc9b.jpg";
-const MAX_CONCURRENT_LOADS = 7;
+const MAX_CONCURRENT_LOADS = 12;
+const UI_UPDATE_INTERVAL = 70;
 
 type Scene = {
   id: string;
@@ -100,6 +101,11 @@ export default function Home() {
   const activeLoadsRef = useRef(0);
   const targetFrameRef = useRef(0);
   const drawnFrameRef = useRef(-1);
+  const lastScrollFrameRef = useRef(0);
+  const lastUiFrameRef = useRef(0);
+  const lastUiUpdateRef = useRef(0);
+  const lastBufferUpdateRef = useRef(0);
+  const canvasSizeRef = useRef({ width: 0, height: 0, pixelRatio: 1 });
   const scrollRafRef = useRef<number | null>(null);
   const [frameSources, setFrameSources] = useState<string[]>([]);
   const [frameIndex, setFrameIndex] = useState(0);
@@ -139,7 +145,7 @@ export default function Home() {
 
     const requestRender = () => {
       const candidates = [targetFrameRef.current];
-      for (let offset = 1; offset < 128; offset += 1) {
+      for (let offset = 1; offset < 96; offset += 1) {
         candidates.push(targetFrameRef.current - offset, targetFrameRef.current + offset);
       }
       const candidate = candidates.find((index) => {
@@ -150,15 +156,15 @@ export default function Home() {
 
       const image = frameCacheRef.current.get(candidate);
       if (!image) return;
-      const bounds = canvas.getBoundingClientRect();
-      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+      if (candidate === drawnFrameRef.current) return;
+      const { width, height, pixelRatio } = canvasSizeRef.current;
       context.setTransform(1, 0, 0, 1, 0, 0);
       context.fillStyle = "#000";
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = "high";
-      drawCover(context, image, bounds.width, bounds.height);
+      drawCover(context, image, width, height);
       drawnFrameRef.current = candidate;
     };
 
@@ -183,8 +189,11 @@ export default function Home() {
           frameCacheRef.current.set(index, image);
           pendingRef.current.delete(index);
           activeLoadsRef.current -= 1;
-          setBufferedCount(frameCacheRef.current.size);
-          if (Math.abs(index - targetFrameRef.current) < 4 || drawnFrameRef.current < 0) requestRender();
+          if (frameCacheRef.current.size - lastBufferUpdateRef.current >= 8 || index === targetFrameRef.current) {
+            lastBufferUpdateRef.current = frameCacheRef.current.size;
+            setBufferedCount(frameCacheRef.current.size);
+          }
+          if (index === targetFrameRef.current || drawnFrameRef.current < 0) requestRender();
           loadNext();
         };
         image.onerror = () => {
@@ -197,16 +206,22 @@ export default function Home() {
     };
 
     const warmWindow = (center: number) => {
-      const start = Math.max(0, center - 24);
-      const end = Math.min(frameSources.length - 1, center + 96);
-      const queued = new Set(queueRef.current);
-      for (let index = start; index <= end; index += 1) {
-        if (!frameCacheRef.current.has(index) && !pendingRef.current.has(index) && !queued.has(index)) {
-          queueRef.current.push(index);
-          queued.add(index);
-        }
-      }
-      queueRef.current.sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      const movingForward = center >= lastScrollFrameRef.current;
+      const ahead = 150;
+      const behind = 42;
+      const nextQueue: number[] = [];
+      const queued = new Set<number>();
+      const enqueue = (index: number) => {
+        if (index < 0 || index >= frameSources.length || queued.has(index) || pendingRef.current.has(index) || frameCacheRef.current.has(index)) return;
+        queued.add(index);
+        nextQueue.push(index);
+      };
+
+      enqueue(center);
+      for (let offset = 1; offset <= ahead; offset += 1) enqueue(center + (movingForward ? offset : -offset));
+      for (let offset = 1; offset <= behind; offset += 1) enqueue(center + (movingForward ? -offset : offset));
+      for (let index = 0; index < frameSources.length; index += 24) enqueue(index);
+      queueRef.current = nextQueue;
       evictDistantFrames(center);
       loadNext();
     };
@@ -216,6 +231,8 @@ export default function Home() {
       const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.max(1, Math.round(bounds.width * pixelRatio));
       canvas.height = Math.max(1, Math.round(bounds.height * pixelRatio));
+      canvasSizeRef.current = { width: bounds.width, height: bounds.height, pixelRatio };
+      drawnFrameRef.current = -1;
       requestRender();
     };
 
@@ -229,7 +246,14 @@ export default function Home() {
       targetFrameRef.current = nextFrame;
       warmWindow(nextFrame);
       if (drawnFrameRef.current !== nextFrame) requestRender();
-      setFrameIndex((current) => current === nextFrame ? current : nextFrame);
+      lastScrollFrameRef.current = nextFrame;
+      const now = performance.now();
+      const sceneChanged = getScene(nextFrame).id !== getScene(lastUiFrameRef.current).id;
+      if (sceneChanged || now - lastUiUpdateRef.current >= UI_UPDATE_INTERVAL) {
+        lastUiUpdateRef.current = now;
+        lastUiFrameRef.current = nextFrame;
+        setFrameIndex(nextFrame);
+      }
     };
 
     const onScroll = () => {
